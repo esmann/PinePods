@@ -31,6 +31,7 @@ import 'package:pinepods_mobile/ui/widgets/episode_context_menu.dart';
 import 'package:pinepods_mobile/entities/plugin.dart';
 import 'package:pinepods_mobile/ui/widgets/plugin_actions.dart';
 import 'package:pinepods_mobile/ui/pinepods/episode_details.dart';
+import 'package:pinepods_mobile/ui/pinepods/episode_list_preferences.dart';
 import 'package:pinepods_mobile/ui/pinepods/people/add_people_sheet.dart';
 import 'package:pinepods_mobile/ui/pinepods/people/people_widgets.dart';
 import 'package:pinepods_mobile/entities/listening_note.dart';
@@ -54,16 +55,6 @@ import 'package:pinepods_mobile/ui/pinepods/phone_download_sheet.dart';
 import 'package:pinepods_mobile/ui/utils/l10n_labels.dart';
 import 'package:pinepods_mobile/ui/pinepods/collection_sheets.dart';
 import 'package:pinepods_mobile/ui/utils/thumbnail.dart';
-
-// Sort direction for episodes within a podcast
-enum EpisodeSortDirection {
-  newestFirst,
-  oldestFirst,
-  shortestFirst,
-  longestFirst,
-  titleAZ,
-  titleZA,
-}
 
 // 3-state completed filter
 enum CompletedFilter {
@@ -190,45 +181,11 @@ class _PinepodsPodcastDetailsState extends State<PinepodsPodcastDetails> with Hi
     });
   }
 
-  /// Per-podcast preference key: the podcast id when known, as the feed URL can
-  /// differ between the screens that open this page; else the URL.
-  String _prefKey(String kind) =>
-      _podcast.id > 0 ? '${kind}_id_${_podcast.id}' : '${kind}_${_podcast.url.hashCode}';
-
   Future<void> _loadSortPreference() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedSort = prefs.getString(_prefKey('episode_sort')) ??
-        prefs.getString('episode_sort_${_podcast.url.hashCode}');
-    final savedFilter = prefs.getString(_prefKey('episode_filter'));
-    if (savedFilter != null && mounted) {
-      final filter = _EpisodeFilter.values.where((f) => f.name == savedFilter).firstOrNull;
-      if (filter != null) _applyEpisodeFilter(filter);
-    }
-    if (savedSort != null && mounted) {
-      setState(() {
-        switch (savedSort) {
-          case 'newest':
-            _sortDirection = EpisodeSortDirection.newestFirst;
-            break;
-          case 'oldest':
-            _sortDirection = EpisodeSortDirection.oldestFirst;
-            break;
-          case 'shortest':
-            _sortDirection = EpisodeSortDirection.shortestFirst;
-            break;
-          case 'longest':
-            _sortDirection = EpisodeSortDirection.longestFirst;
-            break;
-          case 'title_az':
-            _sortDirection = EpisodeSortDirection.titleAZ;
-            break;
-          case 'title_za':
-            _sortDirection = EpisodeSortDirection.titleZA;
-            break;
-        }
-        _filterEpisodes();
-      });
-    }
+    final preferences = await EpisodeListPreferences.load();
+    if (!mounted) return;
+    _sortDirection = preferences.sortFor(_podcast.id, _podcast.url);
+    _applyEpisodeFilter(preferences.filterFor(_podcast.id, _podcast.url));
   }
 
   Future<void> _loadAutoDownloadPreference() async {
@@ -1227,14 +1184,14 @@ class _PinepodsPodcastDetailsState extends State<PinepodsPodcastDetails> with Hi
     titleCtl.dispose();
   }
 
-  void _applyEpisodeFilter(_EpisodeFilter f) {
-    final reload = _showHidden != (f == _EpisodeFilter.hidden);
+  void _applyEpisodeFilter(PodcastPageFilter f) {
+    final reload = _showHidden != (f == PodcastPageFilter.hidden);
     setState(() {
-      _showHidden = f == _EpisodeFilter.hidden;
-      _showInProgress = f == _EpisodeFilter.inProgress;
+      _showHidden = f == PodcastPageFilter.hidden;
+      _showInProgress = f == PodcastPageFilter.inProgress;
       _completedFilter = switch (f) {
-        _EpisodeFilter.unplayed => CompletedFilter.hide,
-        _EpisodeFilter.played => CompletedFilter.showOnly,
+        PodcastPageFilter.unplayed => CompletedFilter.hide,
+        PodcastPageFilter.played => CompletedFilter.showOnly,
         _ => CompletedFilter.showAll,
       };
       _filterEpisodes();
@@ -1242,36 +1199,15 @@ class _PinepodsPodcastDetailsState extends State<PinepodsPodcastDetails> with Hi
     if (reload) _loadPodcastFeed();
   }
 
-  Future<void> _saveFilterPreference(_EpisodeFilter f) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefKey('episode_filter'), f.name);
+  Future<void> _saveFilterPreference(PodcastPageFilter f) async {
+    final preferences = await EpisodeListPreferences.load();
+    await preferences.setFilterFor(_podcast.id, _podcast.url, f);
   }
 
   Future<void> _saveSortPreference() async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = _prefKey('episode_sort');
-    String value;
-    switch (_sortDirection) {
-      case EpisodeSortDirection.newestFirst:
-        value = 'newest';
-        break;
-      case EpisodeSortDirection.oldestFirst:
-        value = 'oldest';
-        break;
-      case EpisodeSortDirection.shortestFirst:
-        value = 'shortest';
-        break;
-      case EpisodeSortDirection.longestFirst:
-        value = 'longest';
-        break;
-      case EpisodeSortDirection.titleAZ:
-        value = 'title_az';
-        break;
-      case EpisodeSortDirection.titleZA:
-        value = 'title_za';
-        break;
-    }
-    await prefs.setString(key, value);
+    final sort = _sortDirection;
+    final preferences = await EpisodeListPreferences.load();
+    await preferences.setSortFor(_podcast.id, _podcast.url, sort);
   }
 
   @override
@@ -3039,14 +2975,14 @@ class _PinepodsPodcastDetailsState extends State<PinepodsPodcastDetails> with Hi
   }
 
   ListToolbar<EpisodeSortDirection> _buildEpisodeToolbar(Color accent) {
-    final _EpisodeFilter current = _showHidden
-        ? _EpisodeFilter.hidden
+    final PodcastPageFilter current = _showHidden
+        ? PodcastPageFilter.hidden
         : _showInProgress
-        ? _EpisodeFilter.inProgress
+        ? PodcastPageFilter.inProgress
         : switch (_completedFilter) {
-            CompletedFilter.showAll => _EpisodeFilter.all,
-            CompletedFilter.hide => _EpisodeFilter.unplayed,
-            CompletedFilter.showOnly => _EpisodeFilter.played,
+            CompletedFilter.showAll => PodcastPageFilter.all,
+            CompletedFilter.hide => PodcastPageFilter.unplayed,
+            CompletedFilter.showOnly => PodcastPageFilter.played,
           };
 
     return ListToolbar<EpisodeSortDirection>(
@@ -3054,24 +2990,18 @@ class _PinepodsPodcastDetailsState extends State<PinepodsPodcastDetails> with Hi
       searchController: _searchController,
       searchHint: L.of(context)!.search_episodes,
       filters: [
-        for (final f in _EpisodeFilter.values)
+        for (final f in PodcastPageFilter.values)
           ToolbarFilter(
             label: f.label(context),
             selected: f == current,
             onTap: () {
               _applyEpisodeFilter(f);
-              // Opening the page on the hidden episodes would look like the others are gone.
-              if (f != _EpisodeFilter.hidden) _saveFilterPreference(f);
+              _saveFilterPreference(f);
             },
           ),
       ],
       sortOptions: {
-        EpisodeSortDirection.newestFirst: L.of(context)!.sort_newest_first,
-        EpisodeSortDirection.oldestFirst: L.of(context)!.sort_oldest_first,
-        EpisodeSortDirection.shortestFirst: L.of(context)!.sort_shortest_first,
-        EpisodeSortDirection.longestFirst: L.of(context)!.sort_longest_first,
-        EpisodeSortDirection.titleAZ: L.of(context)!.sort_title_az,
-        EpisodeSortDirection.titleZA: L.of(context)!.sort_title_za,
+        for (final sort in EpisodeSortDirection.values) sort: sort.label(context),
       },
       sortValue: _sortDirection,
       onSort: (value) {
@@ -3208,22 +3138,6 @@ class _SearchGroupHeading extends StatelessWidget {
       ),
     );
   }
-}
-
-enum _EpisodeFilter {
-  all,
-  unplayed,
-  inProgress,
-  played,
-  hidden;
-
-  String label(BuildContext context) => switch (this) {
-        all => L.of(context)!.filter_all,
-        unplayed => L.of(context)!.episode_filter_unplayed_label,
-        inProgress => L.of(context)!.filter_in_progress,
-        played => L.of(context)!.episode_filter_played_label,
-        hidden => L.of(context)!.filter_hidden,
-      };
 }
 
 /// Lowercased search text and parsed date, computed once per episode instead
