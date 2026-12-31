@@ -163,8 +163,8 @@ void main() {
   });
 
   group('formattedPubDate', () {
-    test('delegates to relativePubDateLabel and returns the raw string when unparsable', () {
-      expect(_episode(episodePubDate: 'not a date').formattedPubDate, 'not a date');
+    test('delegates to pubDateLabel and returns the raw string when unparsable', () {
+      expect(_episode(episodePubDate: 'not a date').formattedPubDate('auto'), 'not a date');
     });
   });
 }

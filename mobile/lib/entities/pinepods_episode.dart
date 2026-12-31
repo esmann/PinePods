@@ -211,7 +211,7 @@ class PinepodsEpisode {
 
   /// Format the publish date to a more readable format.
   ///
-  /// Uses device-local calendar dates so "Today" snaps to local midnight (see
-  /// [relativePubDateLabel] in core/date_utils.dart).
-  String get formattedPubDate => relativePubDateLabel(episodePubDate);
+  /// [style] is the episode date setting: relative, auto or date (see
+  /// [pubDateLabel] in core/date_utils.dart).
+  String formattedPubDate(String style) => pubDateLabel(episodePubDate, style);
 }

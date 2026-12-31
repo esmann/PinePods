@@ -123,4 +123,38 @@ void main() {
       expect(relativePubDateLabel(pubdate), '2 months ago');
     });
   });
+
+  group('pubDateLabel', () {
+    String daysAgo(int days) {
+      final now = DateTime.now();
+      // Midday, so a DST change can't move it to another calendar day.
+      return DateTime(now.year, now.month, now.day - days, 12).toUtc().toIso8601String();
+    }
+
+    // Midday UTC on the 15th is the 15th in nearly every timezone.
+    const old = '2021-01-15T12:00:00';
+
+    test('returns the original string unchanged when unparsable', () {
+      for (final style in ['relative', 'auto', 'date']) {
+        expect(pubDateLabel('garbage', style), 'garbage');
+      }
+    });
+
+    test('relative never shows the date', () {
+      expect(pubDateLabel(daysAgo(3), 'relative'), '3 days ago');
+      expect(pubDateLabel(old, 'relative'), endsWith('months ago'));
+    });
+
+    test('auto stays relative for recent episodes and shows the date for old ones', () {
+      expect(pubDateLabel(daysAgo(3), 'auto'), '3 days ago');
+      expect(pubDateLabel(daysAgo(28), 'auto'), '4 weeks ago');
+      expect(pubDateLabel(daysAgo(31), 'auto'), isNot(contains('ago')));
+      expect(pubDateLabel(old, 'auto'), 'Jan 15, 2021'); // i18n-ignore
+    });
+
+    test('date always shows the date', () {
+      expect(pubDateLabel(daysAgo(3), 'date'), isNot(contains('ago')));
+      expect(pubDateLabel(old, 'date'), 'Jan 15, 2021'); // i18n-ignore
+    });
+  });
 }

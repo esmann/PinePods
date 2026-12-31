@@ -951,8 +951,9 @@ class _PinepodsEpisodeDetailsState extends State<PinepodsEpisodeDetails> {
 
   Widget _buildHeader(ThemeData theme, Color accent, Color headerTint, Color bg) {
     final muted = theme.hintColor;
+    final dateStyle = Provider.of<SettingsBloc>(context, listen: false).currentSettings.episodeDateStyle;
     final meta = [
-      _episode!.formattedPubDate,
+      _episode!.formattedPubDate(dateStyle),
       if (_episode!.episodeDuration > 0) humanDuration(_episode!.episodeDuration),
       if (adSummaryText(context, _episode!, showNone: true) case final ad?) ad,
     ].join('  ·  ');

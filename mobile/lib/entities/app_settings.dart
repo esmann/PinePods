@@ -122,6 +122,9 @@ class AppSettings {
   /// Tint episode cards with a colour pulled from the podcast artwork.
   final bool artworkAccentColors;
 
+  /// How episode publish dates show: relative, auto (the date once 30 days old) or date.
+  final String episodeDateStyle;
+
   /// When an episode ends, start the next one in the queue.
   final bool autoPlayQueue;
 
@@ -179,6 +182,7 @@ class AppSettings {
     this.deleteDownloadsAfterDays = 0,
     this.playButtonStyle = 'ring',
     this.artworkAccentColors = true,
+    this.episodeDateStyle = 'relative',
     this.autoPlayQueue = true,
     this.pauseForInterruptions = true,
     this.keepSleepTimer = false,
@@ -222,6 +226,7 @@ class AppSettings {
         deleteDownloadsAfterDays = 0,
         playButtonStyle = 'ring',
         artworkAccentColors = true,
+        episodeDateStyle = 'relative',
         autoPlayQueue = true,
         pauseForInterruptions = true,
         keepSleepTimer = false,
@@ -264,6 +269,7 @@ class AppSettings {
     int? deleteDownloadsAfterDays,
     String? playButtonStyle,
     bool? artworkAccentColors,
+    String? episodeDateStyle,
     bool? autoPlayQueue,
     bool? pauseForInterruptions,
     bool? keepSleepTimer,
@@ -306,6 +312,7 @@ class AppSettings {
         deleteDownloadsAfterDays: deleteDownloadsAfterDays ?? this.deleteDownloadsAfterDays,
         playButtonStyle: playButtonStyle ?? this.playButtonStyle,
         artworkAccentColors: artworkAccentColors ?? this.artworkAccentColors,
+        episodeDateStyle: episodeDateStyle ?? this.episodeDateStyle,
         autoPlayQueue: autoPlayQueue ?? this.autoPlayQueue,
         pauseForInterruptions: pauseForInterruptions ?? this.pauseForInterruptions,
         keepSleepTimer: keepSleepTimer ?? this.keepSleepTimer,
