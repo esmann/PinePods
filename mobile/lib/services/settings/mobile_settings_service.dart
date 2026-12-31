@@ -419,6 +419,15 @@ class MobileSettingsService extends SettingsService {
   }
 
   @override
+  String get episodeDateStyle => _sharedPreferences.getString('episodeDateStyle') ?? 'relative';
+
+  @override
+  set episodeDateStyle(String value) {
+    _sharedPreferences.setString('episodeDateStyle', value);
+    settingsNotifier.sink.add('episodeDateStyle');
+  }
+
+  @override
   bool get autoPlayQueue => _sharedPreferences.getBool('autoPlayQueue') ?? true;
 
   @override

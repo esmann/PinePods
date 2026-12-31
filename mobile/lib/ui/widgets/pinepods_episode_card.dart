@@ -67,6 +67,7 @@ class _PinepodsEpisodeCardState extends State<PinepodsEpisodeCard> {
   StreamSubscription<AppSettings>? _settingsSub;
   String _buttonStyle = 'ring';
   bool _artworkAccent = true;
+  String _dateStyle = 'relative';
 
   Color? _artColor;
   Brightness? _artBrightness;
@@ -138,9 +139,14 @@ class _PinepodsEpisodeCardState extends State<PinepodsEpisodeCard> {
   }
 
   void _applySettings(AppSettings settings, {required bool rebuild}) {
-    if (settings.playButtonStyle == _buttonStyle && settings.artworkAccentColors == _artworkAccent) return;
+    if (settings.playButtonStyle == _buttonStyle &&
+        settings.artworkAccentColors == _artworkAccent &&
+        settings.episodeDateStyle == _dateStyle) {
+      return;
+    }
     _buttonStyle = settings.playButtonStyle;
     _artworkAccent = settings.artworkAccentColors;
+    _dateStyle = settings.episodeDateStyle;
     if (rebuild && mounted) {
       setState(() {});
       _resolveArtColor();
@@ -302,7 +308,7 @@ class _PinepodsEpisodeCardState extends State<PinepodsEpisodeCard> {
                             Flexible(
                               child: Text(
                                 [
-                                  widget.episode.formattedPubDate,
+                                  widget.episode.formattedPubDate(_dateStyle),
                                   _timeLabel,
                                   if (adSummaryText(context, widget.episode) case final ad?) ad,
                                 ].join('  ·  '),

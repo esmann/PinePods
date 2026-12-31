@@ -118,6 +118,10 @@ abstract class SettingsService {
   bool get artworkAccentColors;
   set artworkAccentColors(bool value);
 
+  /// How episode publish dates show: relative, auto or date.
+  String get episodeDateStyle;
+  set episodeDateStyle(String value);
+
   /// When an episode ends, start the next one in the queue.
   bool get autoPlayQueue;
   set autoPlayQueue(bool value);

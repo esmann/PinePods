@@ -173,6 +173,31 @@ class _SettingsState extends State<Settings> {
                   ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(L.of(context)!.episode_dates, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(L.of(context)!.episode_dates_description, style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: 'relative', label: Text(L.of(context)!.episode_dates_relative)),
+                          ButtonSegment(value: 'auto', label: Text(L.of(context)!.episode_dates_auto)),
+                          ButtonSegment(value: 'date', label: Text(L.of(context)!.episode_dates_date)),
+                        ],
+                        selected: {snapshot.data!.episodeDateStyle},
+                        onSelectionChanged: (s) => settingsBloc.setEpisodeDateStyle(s.first),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               sdcard
                   ? MergeSemantics(
                       child: ListTile(

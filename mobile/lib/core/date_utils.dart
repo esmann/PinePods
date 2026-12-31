@@ -7,6 +7,7 @@
 // convert them to the device-local timezone before any comparison, and compare
 // calendar dates (not rolling 24h windows) so "Today" snaps to local midnight.
 
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:pinepods_mobile/l10n/L.dart';
 
 /// Parse an episode pubdate string into a device-local [DateTime].
@@ -46,6 +47,21 @@ int calendarDaysAgo(DateTime local, {DateTime? now}) {
   final d0 = DateTime(local.year, local.month, local.day);
   final n0 = DateTime(n.year, n.month, n.day);
   return n0.difference(d0).inDays;
+}
+
+/// Label for an episode pubdate string in the user's chosen [style]:
+///
+/// * `relative`: always [relativePubDateLabel].
+/// * `auto`: relative for the last 30 days, then the date.
+/// * `date`: always the date, e.g. "Jan 15, 2021", in the app's language.
+///
+/// Returns the original [pubdate] string unchanged if it cannot be parsed.
+String pubDateLabel(String pubdate, String style) {
+  final local = parseEpisodePubDateLocal(pubdate);
+  if (local == null) return pubdate;
+
+  final showDate = style == 'date' || (style == 'auto' && calendarDaysAgo(local) >= 30);
+  return showDate ? DateFormat.yMMMd().format(local) : relativePubDateLabel(pubdate);
 }
 
 /// Long relative label for an episode pubdate string: "Today", "Yesterday",

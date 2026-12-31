@@ -48,6 +48,7 @@ class SettingsBloc extends Bloc {
   final BehaviorSubject<int> _deleteDownloadsAfterDays = BehaviorSubject<int>();
   final BehaviorSubject<String> _playButtonStyle = BehaviorSubject<String>();
   final BehaviorSubject<bool> _artworkAccentColors = BehaviorSubject<bool>();
+  final BehaviorSubject<String> _episodeDateStyle = BehaviorSubject<String>();
   final BehaviorSubject<bool> _pauseForInterruptions = BehaviorSubject<bool>();
   final BehaviorSubject<bool> _keepSleepTimer = BehaviorSubject<bool>();
   final BehaviorSubject<String> _sleepTimerWindow = BehaviorSubject<String>();
@@ -132,6 +133,7 @@ class SettingsBloc extends Bloc {
       deleteDownloadsAfterDays: _settingsService.deleteDownloadsAfterDays,
       playButtonStyle: _settingsService.playButtonStyle,
       artworkAccentColors: _settingsService.artworkAccentColors,
+      episodeDateStyle: _settingsService.episodeDateStyle,
       autoPlayQueue: _settingsService.autoPlayQueue,
       pauseForInterruptions: _settingsService.pauseForInterruptions,
       keepSleepTimer: _settingsService.keepSleepTimer,
@@ -342,6 +344,12 @@ class SettingsBloc extends Bloc {
       _settingsService.artworkAccentColors = value;
     });
 
+    _episodeDateStyle.listen((value) {
+      _currentSettings = _currentSettings.copyWith(episodeDateStyle: value);
+      _settings.add(_currentSettings);
+      _settingsService.episodeDateStyle = value;
+    });
+
     _pauseForInterruptions.listen((value) {
       _currentSettings = _currentSettings.copyWith(pauseForInterruptions: value);
       _settings.add(_currentSettings);
@@ -429,6 +437,8 @@ class SettingsBloc extends Bloc {
   void Function(String) get setPlayButtonStyle => _playButtonStyle.add;
 
   void Function(bool) get setArtworkAccentColors => _artworkAccentColors.add;
+
+  void Function(String) get setEpisodeDateStyle => _episodeDateStyle.add;
 
   void Function(bool) get setPauseForInterruptions => _pauseForInterruptions.add;
 
@@ -634,6 +644,7 @@ class SettingsBloc extends Bloc {
     _deleteDownloadsAfterDays.close();
     _playButtonStyle.close();
     _artworkAccentColors.close();
+    _episodeDateStyle.close();
     _pauseForInterruptions.close();
     _keepSleepTimer.close();
     _sleepTimerWindow.close();
