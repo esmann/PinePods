@@ -359,6 +359,91 @@ pub struct AutoPlayQueueSetting {
     pub enabled: bool,
 }
 
+/// How a podcast page sorts its episodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EpisodeListSort {
+    Newest,
+    Oldest,
+    Shortest,
+    Longest,
+    TitleAz,
+    TitleZa,
+}
+
+impl EpisodeListSort {
+    pub fn from_setting(value: &str) -> Option<Self> {
+        Some(match value {
+            "newest" => Self::Newest,
+            "oldest" => Self::Oldest,
+            "shortest" => Self::Shortest,
+            "longest" => Self::Longest,
+            "title_az" => Self::TitleAz,
+            "title_za" => Self::TitleZa,
+            _ => return None,
+        })
+    }
+
+    pub fn as_setting(self) -> &'static str {
+        match self {
+            Self::Newest => "newest",
+            Self::Oldest => "oldest",
+            Self::Shortest => "shortest",
+            Self::Longest => "longest",
+            Self::TitleAz => "title_az",
+            Self::TitleZa => "title_za",
+        }
+    }
+}
+
+/// Which episodes a podcast page shows when it opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EpisodeListFilter {
+    All,
+    Unplayed,
+    InProgress,
+    Played,
+}
+
+impl EpisodeListFilter {
+    pub fn from_setting(value: &str) -> Option<Self> {
+        Some(match value {
+            "all" => Self::All,
+            "unplayed" => Self::Unplayed,
+            "in_progress" => Self::InProgress,
+            "played" => Self::Played,
+            _ => return None,
+        })
+    }
+
+    pub fn as_setting(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Unplayed => "unplayed",
+            Self::InProgress => "in_progress",
+            Self::Played => "played",
+        }
+    }
+}
+
+/// How podcast pages sort and filter episodes. Null means not chosen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct EpisodeListPreferences {
+    pub default_sort: Option<EpisodeListSort>,
+    pub default_filter: Option<EpisodeListFilter>,
+    /// The podcasts with a choice of their own, which wins over the default.
+    #[serde(default)]
+    pub podcasts: Vec<PodcastEpisodeList>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct PodcastEpisodeList {
+    pub podcast_id: i32,
+    pub sort: Option<EpisodeListSort>,
+    pub filter: Option<EpisodeListFilter>,
+}
+
 /// The options a podcast starts with when the user subscribes to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 pub struct NewPodcastDefaults {

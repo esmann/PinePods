@@ -1,12 +1,13 @@
 // src/components/setting_components/playback_settings.rs
 
 use super::sponsorblock_settings::SponsorBlockSettings;
-use super::ui::{row, use_saved, NumberInput};
+use super::ui::{row, use_saved, NumberInput, Saved};
+use crate::components::episode_list::{choose, Field};
 use crate::components::i18n::use_translation;
 use crate::components::recap::RecapSettings;
 use crate::requests::setting_reqs::{
     call_get_auto_complete_seconds, call_get_auto_play_queue, call_get_auto_queue_new_podcasts,
-    call_get_default_volume, call_get_queue_add_position, call_update_auto_complete_seconds,
+    call_get_default_volume, call_get_episode_lists, call_get_queue_add_position, call_update_auto_complete_seconds,
     call_update_auto_play_queue, call_update_auto_queue_new_podcasts, call_update_default_volume,
     call_update_queue_add_position,
 };
@@ -128,6 +129,19 @@ async fn call_get_user_playback_speed(
     }
 }
 
+/// The order or filter podcast pages open with.
+#[hook]
+fn use_episode_list_default(field: Field) -> Saved<String> {
+    use_saved(
+        move |server, key, _| async move {
+            let lists = call_get_episode_lists(&server, &key).await?.unwrap_or_default();
+            Ok(lists.default_for(field).to_string())
+        },
+        move |_, _, _, value| choose(None, field, value),
+        None,
+    )
+}
+
 #[function_component(PlaybackSettings)]
 pub fn playback_settings() -> Html {
     let (i18n, _) = use_translation();
@@ -147,6 +161,10 @@ pub fn playback_settings() -> Html {
     let auto_play_queue = use_saved(call_get_auto_play_queue, call_update_auto_play_queue, None);
     // Whether new subscriptions start with auto-queue on (#648)
     let auto_queue_new = use_saved(call_get_auto_queue_new_podcasts, call_update_auto_queue_new_podcasts, None);
+
+    // The order and filter podcast pages open with
+    let episode_sort = use_episode_list_default(Field::Sort);
+    let episode_filter = use_episode_list_default(Field::Filter);
 
     let speed_label = i18n.t("playback_settings.default_playback_speed");
     let volume_label = i18n.t("playback_settings.default_volume");
@@ -173,6 +191,22 @@ pub fn playback_settings() -> Html {
                 Some(i18n.t("playback_settings.auto_play_queue_description"))) }
             { auto_queue_new.switch_row(i18n.t("playback_settings.auto_queue_new_podcasts"),
                 Some(i18n.t("playback_settings.auto_queue_new_podcasts_description"))) }
+            { episode_sort.select_row(i18n.t("playback_settings.default_episode_sort"),
+                Some(i18n.t("playback_settings.default_episode_sort_description")), &[
+                    ("newest", i18n.t("episodes_layout.newest_first")),
+                    ("oldest", i18n.t("episodes_layout.oldest_first")),
+                    ("shortest", i18n.t("episodes_layout.shortest_first")),
+                    ("longest", i18n.t("episodes_layout.longest_first")),
+                    ("title_az", i18n.t("episodes_layout.title_az")),
+                    ("title_za", i18n.t("episodes_layout.title_za")),
+                ]) }
+            { episode_filter.select_row(i18n.t("playback_settings.default_episode_filter"),
+                Some(i18n.t("playback_settings.default_episode_filter_description")), &[
+                    ("all", i18n.t("playback_settings.episode_filter_all")),
+                    ("unplayed", i18n.t("playback_settings.episode_filter_unplayed")),
+                    ("in_progress", i18n.t("episodes_layout.in_progress")),
+                    ("played", i18n.t("playback_settings.episode_filter_played")),
+                ]) }
             <SponsorBlockSettings />
             <RecapSettings />
         </>

@@ -29,6 +29,7 @@ pub mod youtube;
 pub mod tasks;
 pub mod feed;
 pub mod episode_link;
+pub mod episode_list;
 pub mod local_podcast;
 pub mod episode_details;
 pub mod audio_only;

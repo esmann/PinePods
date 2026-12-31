@@ -12,11 +12,13 @@ use crate::components::context::{AppState, CollectionModalState, EpisodeNavigati
 use crate::requests::episode::Episode;
 use crate::components::gen_components::{FallbackImage, Search_nav, UseScrollToTop};
 use crate::components::safehtml::RawHtml;
+use crate::components::setting_components::ui::say_failed;
 use crate::components::gen_funcs::{
     card_description,
     category_url,
-    format_error_message, get_default_sort_direction, get_filter_preference, set_filter_preference,
+    format_error_message,
 };
+use crate::components::episode_list::{self, filter_buttons, filter_from_buttons, CompletedFilter};
 use crate::components::loading::Loading;
 use crate::components::youtube_video_filter::YouTubeVideoFilterSettings;
 use crate::components::episode_list_view::EpisodeListView;
@@ -181,6 +183,20 @@ pub enum EpisodeSortDirection {
     LongestFirst,
     TitleAZ,
     TitleZA,
+}
+
+/// The orders by the names they are saved under.
+const EPISODE_SORTS: [(&str, EpisodeSortDirection); 6] = [
+    ("newest", EpisodeSortDirection::NewestFirst),
+    ("oldest", EpisodeSortDirection::OldestFirst),
+    ("shortest", EpisodeSortDirection::ShortestFirst),
+    ("longest", EpisodeSortDirection::LongestFirst),
+    ("title_az", EpisodeSortDirection::TitleAZ),
+    ("title_za", EpisodeSortDirection::TitleZA),
+];
+
+fn sort_named(name: &str) -> Option<EpisodeSortDirection> {
+    EPISODE_SORTS.into_iter().find(|(n, _)| *n == name).map(|(_, sort)| sort)
 }
 
 #[derive(Properties, PartialEq)]
@@ -569,7 +585,7 @@ pub fn episode_layout() -> Html {
 
     let completed_filter_state = use_state(|| CompletedFilter::ShowAll);
     let show_in_progress = use_state(|| false);
-    // Set to Some(podcast_id) by the localStorage-load effect after it applies the per-podcast
+    // Set to Some(podcast_id) by the preference-load effect after it applies the per-podcast
     // sort/filter prefs. The reload effect gates on this matching the current podcast_id, so we
     // don't fire a backend fetch with stale sort/filter from the previous podcast.
     let prefs_loaded_for_podcast = use_state(|| None::<i32>);
@@ -1083,46 +1099,55 @@ pub fn episode_layout() -> Html {
     // process new episodes instead of rebuilding the entire completed/saved/queued sets.
     let synced_episode_count = use_state(|| 0usize);
 
-    // Update sort direction when podcast_id changes to load per-podcast preferences
+    // Load how this podcast is sorted and filtered when podcast_id changes
     {
         let episode_sort_direction = episode_sort_direction.clone();
         let completed_filter_state = completed_filter_state.clone();
+        let show_in_progress = show_in_progress.clone();
         let synced_episode_count = synced_episode_count.clone();
         let prefs_loaded_for_podcast = prefs_loaded_for_podcast.clone();
-        let podcast_id_clone = podcast_id.clone();
-        use_effect_with(podcast_id_clone, move |podcast_id| {
-            if **podcast_id > 0 {
-                let preference_key = format!("podcast_{}", **podcast_id);
-                let saved_preference = get_filter_preference(&preference_key);
-                let new_direction = match saved_preference.as_deref() {
-                    Some("newest") => Some(EpisodeSortDirection::NewestFirst),
-                    Some("oldest") => Some(EpisodeSortDirection::OldestFirst),
-                    Some("shortest") => Some(EpisodeSortDirection::ShortestFirst),
-                    Some("longest") => Some(EpisodeSortDirection::LongestFirst),
-                    Some("title_az") => Some(EpisodeSortDirection::TitleAZ),
-                    Some("title_za") => Some(EpisodeSortDirection::TitleZA),
-                    _ => Some(EpisodeSortDirection::NewestFirst), // Default to newest first
-                };
-                episode_sort_direction.set(new_direction);
-
-                let completed_key = format!("podcast_{}_completed_filter", **podcast_id);
-                let saved_completed = get_filter_preference(&completed_key);
-                let new_completed_filter = match saved_completed.as_deref() {
-                    Some("show_only") => CompletedFilter::ShowOnly,
-                    Some("hide") => CompletedFilter::Hide,
-                    _ => CompletedFilter::ShowAll,
-                };
-                completed_filter_state.set(new_completed_filter);
-                synced_episode_count.set(0);
-                // Signal the backend-reload effect that prefs for this podcast are loaded so
-                // it can fetch with the right sort/filter. Without this gate, the reload effect
-                // would fire once with the previous podcast's sort and then again after the
-                // pref load — two requests, one with stale params.
-                prefs_loaded_for_podcast.set(Some(**podcast_id));
+        let signed_in = user_id.is_some() && matches!(api_key, Some(Some(_)));
+        use_effect_with((*podcast_id, signed_in), move |(podcast_id, signed_in)| {
+            let podcast_id = *podcast_id;
+            let current = Rc::new(std::cell::Cell::new(true));
+            if podcast_id > 0 && *signed_in {
+                let current = current.clone();
+                spawn_local(async move {
+                    let lists = episode_list::episode_lists().await;
+                    if !current.get() {
+                        return;
+                    }
+                    episode_sort_direction.set(sort_named(lists.for_podcast(podcast_id, episode_list::Field::Sort)));
+                    let (completed, in_progress) =
+                        filter_buttons(lists.for_podcast(podcast_id, episode_list::Field::Filter));
+                    completed_filter_state.set(completed);
+                    show_in_progress.set(in_progress);
+                    synced_episode_count.set(0);
+                    // Signal the backend-reload effect that prefs for this podcast are loaded so
+                    // it can fetch with the right sort/filter. Without this gate, the reload effect
+                    // would fire once with the previous podcast's sort and then again after the
+                    // pref load — two requests, one with stale params.
+                    prefs_loaded_for_podcast.set(Some(podcast_id));
+                });
             }
-            || ()
+            move || current.set(false)
         });
     }
+    let save_episode_list = {
+        let podcast_id = podcast_id.clone();
+        let failed = i18n.t("playback_settings.failed_to_save_episode_list");
+        Callback::from(move |(field, value): (episode_list::Field, String)| {
+            if *podcast_id <= 0 {
+                return;
+            }
+            let (id, failed) = (*podcast_id, failed.clone());
+            spawn_local(async move {
+                if let Err(e) = episode_list::choose(Some(id), field, value).await {
+                    say_failed(&failed, e);
+                }
+            });
+        })
+    };
 
     {
         let api_key = api_key.clone();
@@ -4425,13 +4450,6 @@ pub fn episode_layout() -> Html {
         }
     };
 
-    #[derive(Clone, PartialEq)]
-    enum CompletedFilter {
-        ShowAll,
-        ShowOnly,
-        Hide,
-    }
-
     // Sort/search/filter run on the backend now — the effect below just keeps `filtered_episodes`
     // in sync with `podcast_feed_results.episodes`. Pre-existing consumers (select_older,
     // select_newer, EpisodeListView, etc.) read from `filtered_episodes`, so we maintain it
@@ -5307,52 +5325,27 @@ pub fn episode_layout() -> Html {
                                                         class="pfb-sort-select"
                                                         onchange={
                                                             let episode_sort_direction = episode_sort_direction.clone();
-                                                            let podcast_id_clone = podcast_id.clone();
+                                                            let save_episode_list = save_episode_list.clone();
                                                             Callback::from(move |e: Event| {
                                                                 let target = e.target_dyn_into::<web_sys::HtmlSelectElement>().unwrap();
                                                                 let value = target.value();
-
-                                                                if *podcast_id_clone > 0 {
-                                                                    let preference_key = format!("podcast_{}", *podcast_id_clone);
-                                                                    set_filter_preference(&preference_key, &value);
-                                                                }
-
-                                                                match value.as_str() {
-                                                                    "newest" => episode_sort_direction.set(Some(EpisodeSortDirection::NewestFirst)),
-                                                                    "oldest" => episode_sort_direction.set(Some(EpisodeSortDirection::OldestFirst)),
-                                                                    "shortest" => episode_sort_direction.set(Some(EpisodeSortDirection::ShortestFirst)),
-                                                                    "longest" => episode_sort_direction.set(Some(EpisodeSortDirection::LongestFirst)),
-                                                                    "title_az" => episode_sort_direction.set(Some(EpisodeSortDirection::TitleAZ)),
-                                                                    "title_za" => episode_sort_direction.set(Some(EpisodeSortDirection::TitleZA)),
-                                                                    _ => episode_sort_direction.set(None),
-                                                                }
+                                                                episode_sort_direction.set(sort_named(&value));
+                                                                save_episode_list.emit((episode_list::Field::Sort, value));
                                                             })
                                                         }
                                                     >
-                                                        <option value="newest" selected={
-                                                            let preference_key = if *podcast_id > 0 { format!("podcast_{}", *podcast_id) } else { "episodes".to_string() };
-                                                            get_filter_preference(&preference_key).unwrap_or_else(|| get_default_sort_direction().to_string()) == "newest"
-                                                        }>{&i18n_newest_first}</option>
-                                                        <option value="oldest" selected={
-                                                            let preference_key = if *podcast_id > 0 { format!("podcast_{}", *podcast_id) } else { "episodes".to_string() };
-                                                            get_filter_preference(&preference_key).unwrap_or_else(|| get_default_sort_direction().to_string()) == "oldest"
-                                                        }>{&i18n_oldest_first}</option>
-                                                        <option value="shortest" selected={
-                                                            let preference_key = if *podcast_id > 0 { format!("podcast_{}", *podcast_id) } else { "episodes".to_string() };
-                                                            get_filter_preference(&preference_key).unwrap_or_else(|| get_default_sort_direction().to_string()) == "shortest"
-                                                        }>{&i18n_shortest_first}</option>
-                                                        <option value="longest" selected={
-                                                            let preference_key = if *podcast_id > 0 { format!("podcast_{}", *podcast_id) } else { "episodes".to_string() };
-                                                            get_filter_preference(&preference_key).unwrap_or_else(|| get_default_sort_direction().to_string()) == "longest"
-                                                        }>{&i18n_longest_first}</option>
-                                                        <option value="title_az" selected={
-                                                            let preference_key = if *podcast_id > 0 { format!("podcast_{}", *podcast_id) } else { "episodes".to_string() };
-                                                            get_filter_preference(&preference_key).unwrap_or_else(|| get_default_sort_direction().to_string()) == "title_az"
-                                                        }>{&i18n_title_az}</option>
-                                                        <option value="title_za" selected={
-                                                            let preference_key = if *podcast_id > 0 { format!("podcast_{}", *podcast_id) } else { "episodes".to_string() };
-                                                            get_filter_preference(&preference_key).unwrap_or_else(|| get_default_sort_direction().to_string()) == "title_za"
-                                                        }>{&i18n_title_za}</option>
+                                                        { for EPISODE_SORTS.into_iter().map(|(name, sort)| {
+                                                            let label = match sort {
+                                                                EpisodeSortDirection::NewestFirst => &i18n_newest_first,
+                                                                EpisodeSortDirection::OldestFirst => &i18n_oldest_first,
+                                                                EpisodeSortDirection::ShortestFirst => &i18n_shortest_first,
+                                                                EpisodeSortDirection::LongestFirst => &i18n_longest_first,
+                                                                EpisodeSortDirection::TitleAZ => &i18n_title_az,
+                                                                EpisodeSortDirection::TitleZA => &i18n_title_za,
+                                                            };
+                                                            let selected = *episode_sort_direction == Some(sort);
+                                                            html! { <option value={name} {selected}>{ label }</option> }
+                                                        }) }
                                                     </select>
                                                     <i class="ph ph-caret-down pfb-sort-arrow"></i>
                                                 </div>
@@ -5364,16 +5357,13 @@ pub fn episode_layout() -> Html {
                                                         let show_hidden = show_hidden.clone();
                                                         let episode_search_term = episode_search_term.clone();
                                                         let completed_filter_state = completed_filter_state.clone();
-                                                        let podcast_id_clone = podcast_id.clone();
+                                                        let save_episode_list = save_episode_list.clone();
                                                         Callback::from(move |_| {
                                                             completed_filter_state.set(CompletedFilter::ShowAll);
                                                             show_in_progress.set(false);
                                                             show_hidden.set(false);
                                                             episode_search_term.set(String::new());
-                                                            if *podcast_id_clone > 0 {
-                                                                let completed_key = format!("podcast_{}_completed_filter", *podcast_id_clone);
-                                                                set_filter_preference(&completed_key, "show_all");
-                                                            }
+                                                            save_episode_list.emit((episode_list::Field::Filter, "all".to_string()));
                                                         })
                                                     }
                                                     class="sp-chip"
@@ -5384,22 +5374,16 @@ pub fn episode_layout() -> Html {
                                                 <button
                                                     onclick={
                                                         let completed_filter_state = completed_filter_state.clone();
-                                                        let podcast_id_clone = podcast_id.clone();
+                                                        let show_in_progress = show_in_progress.clone();
+                                                        let save_episode_list = save_episode_list.clone();
                                                         Callback::from(move |_| {
                                                             let new_filter = match *completed_filter_state {
                                                                 CompletedFilter::ShowAll => CompletedFilter::ShowOnly,
                                                                 CompletedFilter::ShowOnly => CompletedFilter::Hide,
                                                                 CompletedFilter::Hide => CompletedFilter::ShowAll,
                                                             };
-                                                            if *podcast_id_clone > 0 {
-                                                                let completed_key = format!("podcast_{}_completed_filter", *podcast_id_clone);
-                                                                let value = match new_filter {
-                                                                    CompletedFilter::ShowOnly => "show_only",
-                                                                    CompletedFilter::Hide => "hide",
-                                                                    CompletedFilter::ShowAll => "show_all",
-                                                                };
-                                                                set_filter_preference(&completed_key, value);
-                                                            }
+                                                            let filter = filter_from_buttons(new_filter, *show_in_progress);
+                                                            save_episode_list.emit((episode_list::Field::Filter, filter.to_string()));
                                                             completed_filter_state.set(new_filter);
                                                         })
                                                     }
@@ -5419,8 +5403,12 @@ pub fn episode_layout() -> Html {
                                                 <button
                                                     onclick={
                                                         let show_in_progress = show_in_progress.clone();
+                                                        let completed_filter_state = completed_filter_state.clone();
+                                                        let save_episode_list = save_episode_list.clone();
                                                         Callback::from(move |_| {
+                                                            let filter = filter_from_buttons(*completed_filter_state, !*show_in_progress);
                                                             show_in_progress.set(!*show_in_progress);
+                                                            save_episode_list.emit((episode_list::Field::Filter, filter.to_string()));
                                                         })
                                                     }
                                                     class={classes!("sp-chip", if *show_in_progress { "is-active" } else { "" })}

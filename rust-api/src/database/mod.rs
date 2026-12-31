@@ -25,6 +25,8 @@ mod user_settings;
 mod server_settings;
 mod podcasts;
 mod podcast_settings;
+mod episode_list;
+pub use episode_list::EpisodeListChoice;
 mod episodes;
 mod queue;
 mod saved;

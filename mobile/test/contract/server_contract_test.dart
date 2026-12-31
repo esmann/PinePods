@@ -52,6 +52,29 @@ void main() {
     });
   }, skip: skip);
 
+  group('episode order and filter', () {
+    test('are kept with the account', () async {
+      expect(await service.setEpisodeListPreference('sort', 'title_az', podcastId: _podcastId), isTrue);
+      expect(await service.setEpisodeListPreference('sort', 'oldest', podcastId: 987654321), isFalse);
+      final all = await service.importEpisodeListPreferences({
+        'default_sort': 'oldest',
+        'default_filter': null,
+        'podcasts': [
+          {'podcast_id': _podcastId, 'sort': 'newest', 'filter': 'in_progress'},
+        ],
+      });
+      expect(all, {
+        'default_sort': 'oldest',
+        'default_filter': null,
+        'podcasts': [
+          {'podcast_id': _podcastId, 'sort': 'title_az', 'filter': 'in_progress'},
+        ],
+      });
+      expect(await service.setEpisodeListPreference('sort', null), isTrue);
+      expect((await service.getEpisodeListPreferences())!['default_sort'], isNull);
+    });
+  }, skip: skip);
+
   group('library', () {
     test('subscriptions list the show', () async {
       final podcasts = await service.getUserPodcasts(_userId);

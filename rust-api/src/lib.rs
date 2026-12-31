@@ -295,6 +295,11 @@ fn create_data_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(handlers::auth::update_auto_queue_new_podcasts))
         .routes(routes!(handlers::auth::get_auto_play_queue))
         .routes(routes!(handlers::auth::update_auto_play_queue))
+        .routes(routes!(
+            handlers::episode_list::get_episode_list_preferences,
+            handlers::episode_list::set_episode_list_preference
+        ))
+        .routes(routes!(handlers::episode_list::import_episode_list_preferences))
         .routes(routes!(handlers::auth::get_new_podcast_defaults))
         .routes(routes!(handlers::auth::set_new_podcast_default))
         .routes(routes!(handlers::auth::apply_option_to_podcasts))

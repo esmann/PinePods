@@ -1,3 +1,4 @@
+use crate::components::episode_list::{EpisodeLists, Field};
 use crate::requests::pod_req::Podcast;
 use anyhow::Error;
 use gloo_net::http::Request;
@@ -2557,6 +2558,51 @@ pub async fn queue_plays_on(server_name: &str, api_key: &str, user_id: i32) -> b
     match call_get_auto_play_queue(server_name.to_string(), api_key.to_string(), user_id).await {
         Ok(enabled) => enabled,
         Err(_) => AUTO_PLAY_QUEUE.with(std::cell::Cell::get),
+    }
+}
+
+/// None from a server that is too old to keep them.
+async fn episode_lists_response(response: gloo_net::http::Response) -> Result<Option<EpisodeLists>, Error> {
+    if matches!(response.status(), 404 | 405) {
+        return Ok(None);
+    }
+    if !response.ok() {
+        let text = response.text().await.unwrap_or_default();
+        return Err(Error::msg(crate::components::gen_funcs::format_error_message(&text)));
+    }
+    Ok(Some(response.json().await?))
+}
+
+/// How podcast pages sort and filter episodes.
+pub async fn call_get_episode_lists(server_name: &str, api_key: &str) -> Result<Option<EpisodeLists>, Error> {
+    let url = format!("{server_name}/api/data/episode_list_preferences");
+    episode_lists_response(Request::get(&url).header("Api-Key", api_key).send().await?).await
+}
+
+/// Give the server the choices this browser kept. It only takes those the user hasn't made yet.
+pub async fn call_import_episode_lists(
+    server_name: &str,
+    api_key: &str,
+    lists: &EpisodeLists,
+) -> Result<Option<EpisodeLists>, Error> {
+    let url = format!("{server_name}/api/data/episode_list_preferences/import");
+    episode_lists_response(Request::post(&url).header("Api-Key", api_key).json(lists)?.send().await?).await
+}
+
+/// Set one choice, for a podcast or the default. None clears it.
+pub async fn call_set_episode_list(
+    server_name: &str,
+    api_key: &str,
+    podcast_id: Option<i32>,
+    field: Field,
+    value: Option<String>,
+) -> Result<(), Error> {
+    let url = format!("{server_name}/api/data/episode_list_preferences");
+    let body = serde_json::json!({ "podcast_id": podcast_id, "field": field, "value": value });
+    let response = Request::put(&url).header("Api-Key", api_key).json(&body)?.send().await?;
+    match episode_lists_response(response).await? {
+        Some(_) => Ok(()),
+        None => Err(Error::msg("This server doesn't keep the episode order and filter yet")),
     }
 }
 
