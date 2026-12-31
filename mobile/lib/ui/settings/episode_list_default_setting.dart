@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pinepods_mobile/l10n/L.dart';
+import 'package:pinepods_mobile/services/episode_list_sync.dart';
 import 'package:pinepods_mobile/ui/icons/phosphor_icons.dart';
 import 'package:pinepods_mobile/ui/pinepods/episode_list_preferences.dart';
 
@@ -17,10 +18,20 @@ class _EpisodeListDefaultSettingState extends State<EpisodeListDefaultSetting> {
   @override
   void initState() {
     super.initState();
+    EpisodeListSync.instance.updates.addListener(_onUpdate);
     EpisodeListPreferences.load().then((preferences) {
       if (mounted) setState(() => _preferences = preferences);
     });
   }
+
+  @override
+  void dispose() {
+    EpisodeListSync.instance.updates.removeListener(_onUpdate);
+    super.dispose();
+  }
+
+  /// Another device's choice arrived.
+  void _onUpdate() => setState(() {});
 
   @override
   Widget build(BuildContext context) {

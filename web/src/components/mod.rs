@@ -63,4 +63,5 @@ pub mod setting_components;
 pub mod theme;
 pub mod theme_palettes;
 pub mod app_badge;
+pub mod episode_list;
 pub mod in_inbox;

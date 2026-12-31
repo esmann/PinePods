@@ -864,3 +864,37 @@ mod navigation {
         }
     }
 }
+
+#[wasm_bindgen_test]
+fn episode_filters_and_their_buttons_agree() {
+    use crate::components::episode_list::*;
+    for filter in ["all", "unplayed", "in_progress", "played"] {
+        let (completed, in_progress) = filter_buttons(filter);
+        assert_eq!(filter_from_buttons(completed, in_progress), filter);
+    }
+    assert_eq!(filter_from_buttons(CompletedFilter::Hide, true), "in_progress", "as the list is loaded");
+}
+
+#[wasm_bindgen_test]
+fn a_podcasts_own_order_and_filter_win_over_the_default() {
+    use crate::components::episode_list::*;
+    let lists: EpisodeLists = serde_json::from_str(
+        r#"{"default_sort":"oldest","default_filter":null,"podcasts":[{"podcast_id":5,"sort":"newest","filter":null}]}"#,
+    )
+    .unwrap();
+    assert_eq!(lists.for_podcast(5, Field::Sort), "newest");
+    assert_eq!(lists.for_podcast(6, Field::Sort), "oldest");
+    assert_eq!(lists.for_podcast(5, Field::Filter), "all");
+}
+
+#[wasm_bindgen_test]
+fn choices_kept_in_the_browser_move_to_the_account_except_the_old_defaults() {
+    use crate::components::episode_list::{old_choice, Field};
+    assert_eq!(old_choice("podcast_12_sort_preference", "oldest"), Some((12, Field::Sort, "oldest")));
+    assert_eq!(old_choice("podcast_12_completed_filter_sort_preference", "hide"), Some((12, Field::Filter, "unplayed")));
+    assert_eq!(old_choice("podcast_12_sort_preference", "newest"), None);
+    assert_eq!(old_choice("podcast_12_completed_filter_sort_preference", "show_all"), None);
+    for key in ["saved_sort_preference", "podcast_x_sort_preference", "podcast_12"] {
+        assert_eq!(old_choice(key, "oldest"), None, "{key}");
+    }
+}

@@ -183,6 +183,7 @@ class _PinepodsPodcastDetailsState extends State<PinepodsPodcastDetails> with Hi
 
   Future<void> _loadSortPreference() async {
     final preferences = await EpisodeListPreferences.load();
+    await preferences.adopt(_podcast.id, _podcast.url);
     if (!mounted) return;
     _sortDirection = preferences.sortFor(_podcast.id, _podcast.url);
     _applyEpisodeFilter(preferences.filterFor(_podcast.id, _podcast.url));

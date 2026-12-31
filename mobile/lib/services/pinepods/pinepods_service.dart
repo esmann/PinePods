@@ -3192,6 +3192,45 @@ class PinepodsService {
     return true;
   }
 
+  static const _episodeListPath = '/api/data/episode_list_preferences';
+
+  /// How the account's podcast pages sort and filter episodes: the default and each podcast's own
+  /// choice. Null when the server is too old to keep them.
+  Future<Map<String, dynamic>?> getEpisodeListPreferences() async =>
+      _episodeList(await _get(Uri.parse('$_server$_episodeListPath'), headers: _authHeaders));
+
+  /// Give the account the choices made on this device; it only takes those it doesn't have yet.
+  /// Null when the server is too old.
+  Future<Map<String, dynamic>?> importEpisodeListPreferences(Map<String, dynamic> choices) async =>
+      _episodeList(await _post(
+        Uri.parse('$_server$_episodeListPath/import'),
+        headers: {'Api-Key': _apiKey!, 'Content-Type': 'application/json'},
+        body: jsonEncode(choices),
+      ));
+
+  Map<String, dynamic>? _episodeList(http.Response response) {
+    if (response.statusCode == 404 || response.statusCode == 405) return null;
+    if (response.statusCode != 200) {
+      throw Exception('Failed to sync episode order and filter: ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// Save one choice, for a podcast or (without an id) the default; a null [value] clears it.
+  /// False when the server refuses it, such as for a podcast that isn't followed any more.
+  Future<bool> setEpisodeListPreference(String field, String? value, {int? podcastId}) async {
+    final response = await _put(
+      Uri.parse('$_server$_episodeListPath'),
+      headers: {'Api-Key': _apiKey!, 'Content-Type': 'application/json'},
+      body: jsonEncode({'podcast_id': podcastId, 'field': field, 'value': value}),
+    );
+    if (response.statusCode == 400 || response.statusCode == 403) return false;
+    if (response.statusCode != 200) {
+      throw Exception('Failed to save the episode $field: ${response.statusCode}');
+    }
+    return true;
+  }
+
   Future<int?> getFeedCutoffDays(int podcastId, int userId) async {
     final url = Uri.parse('$_server/api/data/get_feed_cutoff_days').replace(
       queryParameters: {'podcast_id': podcastId.toString(), 'user_id': userId.toString()},

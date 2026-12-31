@@ -10633,3 +10633,21 @@ def migration_176_inbox_added(conn, db_type: str) -> None:
         raise
     finally:
         cursor.close()
+
+
+@register_migration(
+    "177",
+    "episode_list_preferences",
+    "How podcast pages sort and filter episodes: a user default and a podcast's own choice",
+    requires=["001"],
+    sqlite=True,
+)
+def migration_177_episode_list_preferences(conn, db_type: str) -> None:
+    """NULL means not chosen: a podcast then follows UserSettings, and that newest first and all."""
+    choice = {"postgresql": "VARCHAR(20)", "sqlite": "TEXT", "mysql": "VARCHAR(20) NULL"}
+    _add_missing_columns(conn, db_type, [
+        ("UserSettings", "DefaultEpisodeSort", choice),
+        ("UserSettings", "DefaultEpisodeFilter", choice),
+        ("Podcasts", "EpisodeSort", choice),
+        ("Podcasts", "EpisodeFilter", choice),
+    ])

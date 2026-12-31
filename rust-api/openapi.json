@@ -5015,6 +5015,120 @@
         ]
       }
     },
+    "/api/data/episode_list_preferences": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Get how podcast pages sort and filter episodes",
+        "description": "The calling user's default, null where none was chosen, and the podcasts with a choice of their own.",
+        "operationId": "get_episode_list_preferences",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeListPreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key"
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Set how podcast pages sort or filter episodes",
+        "description": "Changes one choice, for one podcast or the default. Returns all of the user's choices.",
+        "operationId": "set_episode_list_preference",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEpisodeListPreference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeListPreferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown sort or filter"
+          },
+          "401": {
+            "description": "Invalid or missing API key"
+          },
+          "403": {
+            "description": "Not one of the user's podcasts"
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      }
+    },
+    "/api/data/episode_list_preferences/import": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Bring in a device's sort and filter choices",
+        "description": "For choices a device made before the server kept them. Only fills in what the user hasn't chosen yet, and skips podcasts that aren't theirs. Returns all of the user's choices.",
+        "operationId": "import_episode_list_preferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EpisodeListPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpisodeListPreferences"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key"
+          }
+        },
+        "security": [
+          {
+            "api_key": []
+          }
+        ]
+      }
+    },
     "/api/data/episode_skip_segments": {
       "get": {
         "tags": [
@@ -23683,6 +23797,68 @@
           }
         }
       },
+      "EpisodeListField": {
+        "type": "string",
+        "enum": [
+          "sort",
+          "filter"
+        ]
+      },
+      "EpisodeListFilter": {
+        "type": "string",
+        "description": "Which episodes a podcast page shows when it opens.",
+        "enum": [
+          "all",
+          "unplayed",
+          "in_progress",
+          "played"
+        ]
+      },
+      "EpisodeListPreferences": {
+        "type": "object",
+        "description": "How podcast pages sort and filter episodes. Null means not chosen.",
+        "properties": {
+          "default_sort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeListSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_filter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeListFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "podcasts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PodcastEpisodeList"
+            },
+            "description": "The podcasts with a choice of their own, which wins over the default."
+          }
+        }
+      },
+      "EpisodeListSort": {
+        "type": "string",
+        "description": "How a podcast page sorts its episodes.",
+        "enum": [
+          "newest",
+          "oldest",
+          "shortest",
+          "longest",
+          "title_az",
+          "title_za"
+        ]
+      },
       "EpisodeMetadataRequest": {
         "type": "object",
         "required": [
@@ -27305,6 +27481,38 @@
           }
         }
       },
+      "PodcastEpisodeList": {
+        "type": "object",
+        "required": [
+          "podcast_id"
+        ],
+        "properties": {
+          "podcast_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sort": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeListSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeListFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "PodcastEpisodesResponse": {
         "type": "object",
         "required": [
@@ -29844,6 +30052,32 @@
           },
           "new_email": {
             "type": "string"
+          }
+        }
+      },
+      "SetEpisodeListPreference": {
+        "type": "object",
+        "required": [
+          "field"
+        ],
+        "properties": {
+          "podcast_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The podcast to choose for; left out, the default for every podcast."
+          },
+          "field": {
+            "$ref": "#/components/schemas/EpisodeListField"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An `EpisodeListSort` or `EpisodeListFilter`. Null clears it: a podcast then follows the default."
           }
         }
       },

@@ -184,6 +184,7 @@ fn language_manager() -> Html {
             <crate::components::clips::ClipOverlays />
             <crate::components::plugin_ui::PluginConfirm />
             <crate::components::app_badge::AppBadge />
+            <crate::components::episode_list::EpisodeListLoader />
         </BrowserRouter>
     }
 }

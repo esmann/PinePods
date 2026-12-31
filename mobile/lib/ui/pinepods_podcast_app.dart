@@ -90,6 +90,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pinepods_mobile/services/auto_download/download_cleanup_service.dart';
 import 'package:pinepods_mobile/services/global_services.dart';
+import 'package:pinepods_mobile/services/episode_list_sync.dart';
 import 'package:pinepods_mobile/services/inbox_badge.dart';
 import 'package:pinepods_mobile/ui/icons/phosphor_icons.dart';
 
@@ -234,6 +235,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
       });
       _syncAccountLanguage(event);
       _syncServerFeatures(event);
+      _syncEpisodeLists(event);
       _syncPhoneDownloads(event);
 
       // Keep the now-playing socket in step with auth state. connect() is
@@ -250,12 +252,24 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
         resolveAppLocale(_language, WidgetsBinding.instance.platformDispatcher.locales));
     _syncAccountLanguage(widget.settingsBloc!.currentSettings);
     _syncServerFeatures(widget.settingsBloc!.currentSettings);
+    _syncEpisodeLists(widget.settingsBloc!.currentSettings);
+    ConnectivityService.instance.addListener(_onConnectivityChanged);
 
     unawaited(PhoneDownloads.instance?.start());
 
     // Cover the already-authenticated cold-start case (the settings stream may
     // not re-emit before the user starts playing).
     _syncNowPlayingConnection(widget.settingsBloc!.currentSettings);
+  }
+
+  @override
+  void dispose() {
+    ConnectivityService.instance.removeListener(_onConnectivityChanged);
+    super.dispose();
+  }
+
+  void _onConnectivityChanged() {
+    if (!ConnectivityService.instance.isOffline) unawaited(EpisodeListSync.instance.sync());
   }
 
   String? _downloadsAccount;
@@ -278,6 +292,12 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
     unawaited(AskService.instance.signIn(settings.pinepodsServer, settings.pinepodsApiKey));
     PluginService.instance.signIn(settings.pinepodsServer, settings.pinepodsApiKey);
     unawaited(InboxBadge.instance.syncAccount(settings.pinepodsServer, settings.pinepodsApiKey));
+  }
+
+  /// Share the order and filter of podcast pages with the account's other devices.
+  void _syncEpisodeLists(AppSettings settings) {
+    unawaited(EpisodeListSync.instance
+        .syncAccount(settings.pinepodsServer, settings.pinepodsApiKey, settings.pinepodsUserId));
   }
 
   /// Adopt the account's language, as the web app does, when the user chose
@@ -756,6 +776,7 @@ class _PinepodsHomePageState extends State<PinepodsHomePage> with WidgetsBinding
         ServerFeatures.refresh(settings.pinepodsServer, settings.pinepodsApiKey);
         unawaited(AskService.instance.refresh());
         unawaited(InboxBadge.instance.refresh());
+        unawaited(EpisodeListSync.instance.sync());
         DownloadCleanupService.run(
           context: context,
           pinepodsService: GlobalServices.pinepodsService,
