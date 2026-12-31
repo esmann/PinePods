@@ -3755,5 +3755,9 @@
   "@server_bulk_body": {"placeholders": {"size": {"type": "String"}}},
   "server_downloads_off": "Downloads to the server are turned off by its admin.",
   "to_phone_label": "To phone",
-  "phone_download_settings": "Phone download settings"
+  "phone_download_settings": "Phone download settings",
+  "default_episode_sort": "Default episode order",
+  "default_episode_sort_description": "How podcast pages sort episodes, unless you choose another order on the podcast's page.",
+  "default_episode_filter": "Default episode filter",
+  "default_episode_filter_description": "Which episodes podcast pages show, unless you choose another filter on the podcast's page."
 }

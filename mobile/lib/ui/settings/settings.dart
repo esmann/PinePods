@@ -9,6 +9,7 @@ import 'package:pinepods_mobile/core/utils.dart';
 import 'package:pinepods_mobile/entities/app_settings.dart';
 import 'package:pinepods_mobile/l10n/L.dart';
 import 'package:pinepods_mobile/services/pinepods/pinepods_service.dart';
+import 'package:pinepods_mobile/ui/settings/episode_list_default_setting.dart';
 import 'package:pinepods_mobile/ui/settings/episode_refresh.dart';
 import 'package:pinepods_mobile/ui/settings/search_provider.dart';
 import 'package:pinepods_mobile/ui/settings/plugins.dart';
@@ -274,6 +275,7 @@ class _SettingsState extends State<Settings> {
               const AutoQueueDefaultSetting(),
               const SponsorBlockSetting(),
               const RecapSetting(),
+              const EpisodeListDefaultSetting(),
               ListTile(
                 leading: const Icon(PhosphorIconsRegular.plusCircle),
                 title: Text(L.of(context)!.new_podcast_settings),
